@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SentinelIQ - Results</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <a href="/" class="logo">&#128305; SentinelIQ</a>
+    <nav>
+      <a href="/">Dashboard</a>
+      <a href="/scan">Scan File</a>
+      <a href="/indicator">Scan IP/Domain</a>
+      <a href="/mass-scan">Mass Scan</a>
+      <a href="/history">History</a>
+      <a href="/about">About</a>
+    </nav>
+  </header>
+  <main>
+    <h1>Scan Results</h1>
+    <div id="content">
+      <div class="spinner"></div>
+      <p>Loading...</p>
+    </div>
+  </main>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get('id');
+    if (!id) {
+      document.getElementById('content').innerHTML = '<p class="alert alert-error">Missing scan ID. Open from History or after a scan.</p>';
+    } else {
+      (async function() {
+        try {
+          const r = await fetch('/api/scan/' + id);
+          const s = await r.json();
+          const level = s.risk_level || 'low';
+          let html = '<div class="card"><div class="risk-score ' + level + '">' + (s.risk_score ?? 0) + '</div><p style="text-align:center"><span class="badge badge-' + level + '">' + level + '</span></p></div>';
+          html += '<div class="card"><h2>Target</h2><p><strong>' + (s.target || '-') + '</strong> (' + (s.type || '') + ')</p><p class="section-title">Timestamp</p><p>' + (s.timestamp || '') + ' &middot; ID ' + s.id + '</p></div>';
+          if (s.type === 'file') {
+            html += '<div class="card"><h2>File details</h2><p>SHA256: <code>' + (s.sha256 || '-') + '</code></p><p>Size: ' + (s.size ?? 0) + ' bytes &middot; Entropy: ' + (s.entropy ?? 0) + ' &middot; Extension: ' + (s.extension || '') + '</p>';
+            html += '<p class="section-title">VirusTotal</p><p>Malicious: ' + (s.vt_malicious ?? 0) + ' &middot; Suspicious: ' + (s.vt_suspicious ?? 0) + ' &middot; Harmless: ' + (s.vt_harmless ?? 0) + '</p>';
+            html += '<p class="section-title">ML</p><p>' + (s.ml_prediction || '-') + ' (confidence: ' + (s.ml_confidence ?? 0) + ')</p></div>';
+            var indicators = s.extracted_indicators || [];
+            if (indicators.length > 0) {
+              html += '<div class="card"><h2>IPs and domains in this file</h2><p>Found ' + indicators.length + ' indicator(s). Scan any to check reputation.</p><ul class="indicator-list">';
+              indicators.forEach(function(ind) {
+                var label = ind.type === 'ip' ? 'IP' : 'Domain';
+                html += '<li><span class="badge badge-low">' + label + '</span> <code>' + (ind.value || '') + '</code> <a href="/indicator?target=' + encodeURIComponent(ind.value || '') + '" class="btn btn-small">Scan</a></li>';
+              });
+              html += '</ul></div>';
+            }
+          } else {
+            html += '<div class="card"><h2>Indicator details</h2><p>AbuseIPDB confidence: ' + (s.abuse_score ?? 0) + '% &middot; Reports: ' + (s.abuse_reports ?? 0) + '</p><p>Shodan ports: ' + (s.shodan_ports || []).join(', ') || '-' + '</p></div>';
+          }
+          html += '<div class="card"><h2>AI analysis</h2><p>' + (s.llm_summary || '-') + '</p><p class="section-title">Recommended action</p><p>' + (s.llm_action || '-') + '</p><p class="section-title">Factors</p><ul>';
+          (s.llm_factors || []).forEach(f => { html += '<li>' + f + '</li>'; });
+          html += '</ul></div>';
+          html += '<p><a href="/api/report/' + id + '" class="btn" download>Download JSON report</a></p>';
+          document.getElementById('content').innerHTML = html;
+        } catch (e) {
+          document.getElementById('content').innerHTML = '<p class="alert alert-error">Failed to load results.</p>';
+        }
+      })();
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SentinelIQ - Scan IP/Domain</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <a href="/" class="logo">&#128305; SentinelIQ</a>
+    <nav>
+      <a href="/">Dashboard</a>
+      <a href="/scan">Scan File</a>
+      <a href="/indicator">Scan IP/Domain</a>
+      <a href="/mass-scan">Mass Scan</a>
+      <a href="/history">History</a>
+      <a href="/about">About</a>
+    </nav>
+  </header>
+  <main>
+    <h1>Scan IP or Domain</h1>
+    <div class="card" id="your-ip-card">
+      <h2>IPs around you</h2>
+      <p id="context-loading">Loading your public IP...</p>
+      <div id="context-content" class="hidden">
+        <p><strong>Your public IP:</strong> <code id="public-ip">-</code> <button type="button" class="btn btn-small" id="scan-public-btn">Scan my IP</button></p>
+        <p id="local-ips-p" class="hidden"><strong>Local IPs:</strong> <span id="local-ips-list"></span></p>
+      </div>
+    </div>
+    <div class="card">
+      <label for="target">IP address or domain</label>
+      <input type="text" id="target" placeholder="e.g. 8.8.8.8 or example.com">
+      <p style="margin-top: 1rem;">
+        <button class="btn" id="submit-btn">Scan</button>
+      </p>
+      <div id="progress" class="hidden">
+        <div class="spinner"></div>
+        <p>Analyzing...</p>
+      </div>
+      <div id="message"></div>
+    </div>
+  </main>
+  <script>
+    const target = document.getElementById('target');
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('target')) target.value = params.get('target');
+    const submitBtn = document.getElementById('submit-btn');
+    const progress = document.getElementById('progress');
+    const message = document.getElementById('message');
+
+    async function runScan(value) {
+      if (!(value || '').trim()) return;
+      message.innerHTML = '';
+      progress.classList.remove('hidden');
+      try {
+        const r = await fetch('/api/scan/indicator', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ target: (value || '').trim() })
+        });
+        const data = await r.json();
+        if (!r.ok) throw new Error(Array.isArray(data.detail) ? data.detail.map(function(d){ return d.msg || JSON.stringify(d); }).join(' ') : (data.detail || r.statusText));
+        window.location.href = '/results?id=' + data.id;
+      } catch (e) {
+        progress.classList.add('hidden');
+        message.innerHTML = '<p class="alert alert-error">' + (e.message || 'Scan failed') + '</p>';
+      }
+    }
+
+    submitBtn.addEventListener('click', () => runScan(target.value));
+
+    (async function loadContext() {
+      try {
+        const r = await fetch('/api/context');
+        const ctx = await r.json();
+        document.getElementById('context-loading').classList.add('hidden');
+        document.getElementById('context-content').classList.remove('hidden');
+        const pub = (ctx.public_ip || '').trim();
+        const publicEl = document.getElementById('public-ip');
+        const scanPubBtn = document.getElementById('scan-public-btn');
+        if (pub) {
+          publicEl.textContent = pub;
+          scanPubBtn.addEventListener('click', () => runScan(pub));
+        } else {
+          publicEl.textContent = 'Could not detect';
+          scanPubBtn.disabled = true;
+        }
+        const local = ctx.local_ips || [];
+        if (local.length > 0) {
+          document.getElementById('local-ips-p').classList.remove('hidden');
+          document.getElementById('local-ips-list').innerHTML = local.map(function(ip) {
+            return '<code>' + ip + '</code> <a href="/indicator?target=' + encodeURIComponent(ip) + '" class="btn btn-small">Scan</a>';
+          }).join(' &middot; ');
+        }
+      } catch (e) {
+        document.getElementById('context-loading').textContent = 'Could not load network context.';
+      }
+    })();
+  </script>
+</body>
+</html>

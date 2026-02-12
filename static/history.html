@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SentinelIQ - History</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <a href="/" class="logo">&#128305; SentinelIQ</a>
+    <nav>
+      <a href="/">Dashboard</a>
+      <a href="/scan">Scan File</a>
+      <a href="/indicator">Scan IP/Domain</a>
+      <a href="/mass-scan">Mass Scan</a>
+      <a href="/history">History</a>
+      <a href="/about">About</a>
+    </nav>
+  </header>
+  <main>
+    <h1>Scan History</h1>
+    <div class="card">
+      <label>Filter by type</label>
+      <select id="type-filter">
+        <option value="">All</option>
+        <option value="file">File</option>
+        <option value="indicator">Indicator</option>
+      </select>
+    </div>
+    <div class="card">
+      <div id="table-container">Loading...</div>
+    </div>
+  </main>
+  <script>
+    async function loadHistory(typeFilter) {
+      const url = typeFilter ? '/api/history?type_filter=' + encodeURIComponent(typeFilter) : '/api/history';
+      try {
+        const r = await fetch(url);
+        const data = await r.json();
+        const scans = data.scans || [];
+        const html = scans.length
+          ? '<table><thead><tr><th>ID</th><th>Time</th><th>Type</th><th>Target</th><th>Score</th><th>Level</th></tr></thead><tbody>'
+            + scans.map(s => '<tr data-id="' + s.id + '"><td>' + s.id + '</td><td>' + (s.timestamp || '') + '</td><td>' + (s.type || '') + '</td><td>' + (s.target || '') + '</td><td>' + (s.risk_score ?? '') + '</td><td><span class="badge badge-' + (s.risk_level || 'low') + '">' + (s.risk_level || '') + '</span></td></tr>').join('')
+            + '</tbody></table>'
+          : '<p class="text-secondary">No scans found.</p>';
+        document.getElementById('table-container').innerHTML = html;
+        document.getElementById('table-container').querySelectorAll('tr[data-id]').forEach(row => {
+          row.addEventListener('click', () => { window.location.href = '/results?id=' + row.getAttribute('data-id'); });
+        });
+      } catch (e) {
+        document.getElementById('table-container').innerHTML = '<p class="alert alert-error">Failed to load history.</p>';
+      }
+    }
+    document.getElementById('type-filter').addEventListener('change', (e) => loadHistory(e.target.value || null));
+    loadHistory();
+  </script>
+</body>
+</html>

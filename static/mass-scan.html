@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SentinelIQ - Mass Scan IPs/Domains</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <a href="/" class="logo">&#128305; SentinelIQ</a>
+    <nav>
+      <a href="/">Dashboard</a>
+      <a href="/scan">Scan File</a>
+      <a href="/indicator">Scan IP/Domain</a>
+      <a href="/mass-scan">Mass Scan</a>
+      <a href="/history">History</a>
+      <a href="/about">About</a>
+    </nav>
+  </header>
+  <main>
+    <h1>Mass Scan IPs &amp; Domains</h1>
+    <p class="text-secondary">Scan your public IP, local IPs, and any extra IPs or domains in one go.</p>
+
+    <div class="card" id="context-card">
+      <h2>IPs around you</h2>
+      <p id="context-loading">Loading...</p>
+      <div id="context-content" class="hidden">
+        <p>
+          <label><input type="checkbox" id="check-public"> <strong>Public IP:</strong> <code id="public-ip">-</code></label>
+        </p>
+        <div id="local-ips-box" class="hidden">
+          <p><strong>Local IPs:</strong></p>
+          <ul id="local-ips-list" class="indicator-list"></ul>
+        </div>
+        <p><button type="button" class="btn btn-secondary" id="select-all-btn">Select all</button></p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Add more IPs or domains</h2>
+      <label for="extra-targets">One per line (optional)</label>
+      <textarea id="extra-targets" rows="6" placeholder="8.8.8.8&#10;1.1.1.1&#10;example.com"></textarea>
+    </div>
+
+    <div class="card">
+      <button type="button" class="btn" id="run-btn">Run mass scan</button>
+      <div id="progress" class="hidden">
+        <div class="spinner"></div>
+        <p id="progress-text">Scanning 0 / 0...</p>
+      </div>
+      <div id="message"></div>
+      <div id="results-box" class="hidden">
+        <h3>Results</h3>
+        <table id="results-table">
+          <thead><tr><th>Target</th><th>Score</th><th>Level</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+  <script>
+    let contextData = { public_ip: '', local_ips: [] };
+
+    async function loadContext() {
+      try {
+        const r = await fetch('/api/context');
+        contextData = await r.json();
+        document.getElementById('context-loading').classList.add('hidden');
+        document.getElementById('context-content').classList.remove('hidden');
+        const pub = (contextData.public_ip || '').trim();
+        document.getElementById('public-ip').textContent = pub || 'Could not detect';
+        document.getElementById('check-public').disabled = !pub;
+        if (pub) document.getElementById('check-public').checked = true;
+
+        const local = contextData.local_ips || [];
+        if (local.length > 0) {
+          document.getElementById('local-ips-box').classList.remove('hidden');
+          const ul = document.getElementById('local-ips-list');
+          ul.innerHTML = local.map(function(ip) {
+            return '<li><label><input type="checkbox" class="ctx-ip" data-ip="' + ip + '"> <code>' + ip + '</code></label></li>';
+          }).join('');
+        }
+      } catch (e) {
+        document.getElementById('context-loading').textContent = 'Could not load IPs.';
+      }
+    }
+
+    document.getElementById('select-all-btn').addEventListener('click', function() {
+      document.querySelectorAll('#check-public, .ctx-ip').forEach(function(cb) { cb.checked = true; });
+    });
+
+    function getTargets() {
+      const seen = new Set();
+      const targets = [];
+      function add(t) {
+        const key = t.indexOf('.') !== -1 && /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(t) ? t : t.toLowerCase().trim();
+        if (key && !seen.has(key)) { seen.add(key); targets.push(t); }
+      }
+      if (document.getElementById('check-public').checked && contextData.public_ip)
+        add(contextData.public_ip);
+      document.querySelectorAll('.ctx-ip:checked').forEach(function(cb) {
+        add(cb.getAttribute('data-ip'));
+      });
+      (document.getElementById('extra-targets').value || '').split('\n').forEach(function(line) {
+        const t = line.trim();
+        if (t) add(t);
+      });
+      return targets;
+    }
+
+    document.getElementById('run-btn').addEventListener('click', async function() {
+      const targets = getTargets();
+      if (targets.length === 0) {
+        document.getElementById('message').innerHTML = '<p class="alert alert-error">Select at least one IP or add lines in the textarea.</p>';
+        return;
+      }
+      document.getElementById('message').innerHTML = '';
+      document.getElementById('run-btn').disabled = true;
+      document.getElementById('progress').classList.remove('hidden');
+      const tbody = document.getElementById('results-table').querySelector('tbody');
+      tbody.innerHTML = '';
+      document.getElementById('results-box').classList.remove('hidden');
+
+      const results = [];
+      for (let i = 0; i < targets.length; i++) {
+        document.getElementById('progress-text').textContent = 'Scanning ' + (i + 1) + ' / ' + targets.length + '...';
+        try {
+          const r = await fetch('/api/scan/indicator', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ target: targets[i] })
+          });
+          const data = await r.json();
+          if (r.ok) {
+            results.push({ target: targets[i], id: data.id, score: data.risk_score, level: data.risk_level || 'low' });
+            tbody.innerHTML += '<tr><td><code>' + targets[i] + '</code></td><td>' + (data.risk_score ?? '') + '</td><td><span class="badge badge-' + (data.risk_level || 'low') + '">' + (data.risk_level || '') + '</span></td><td><a href="/results?id=' + data.id + '" class="btn btn-small">View</a></td></tr>';
+          } else {
+            results.push({ target: targets[i], error: data.detail || r.statusText });
+            tbody.innerHTML += '<tr><td><code>' + targets[i] + '</code></td><td colspan="2" class="alert alert-error">Failed</td><td></td></tr>';
+          }
+        } catch (e) {
+          tbody.innerHTML += '<tr><td><code>' + targets[i] + '</code></td><td colspan="2" class="alert alert-error">' + (e.message || 'Error') + '</td><td></td></tr>';
+        }
+      }
+
+      document.getElementById('progress-text').textContent = 'Done. Scanned ' + targets.length + ' target(s).';
+      document.getElementById('run-btn').disabled = false;
+      setTimeout(function() { document.getElementById('progress').classList.add('hidden'); }, 2000);
+    });
+
+    loadContext();
+  </script>
+</body>
+</html>

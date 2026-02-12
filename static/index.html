@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SentinelIQ v2.0 - Dashboard</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <a href="/" class="logo">&#128305; SentinelIQ</a>
+    <nav>
+      <a href="/">Dashboard</a>
+      <a href="/scan">Scan File</a>
+      <a href="/indicator">Scan IP/Domain</a>
+      <a href="/mass-scan">Mass Scan</a>
+      <a href="/history">History</a>
+      <a href="/about">About</a>
+    </nav>
+  </header>
+  <main>
+    <h1>Dashboard</h1>
+    <div class="stats-grid" id="stats-grid">
+      <div class="stat-card">
+        <div class="value" id="total-scans">-</div>
+        <div class="label">Total Scans</div>
+      </div>
+      <div class="stat-card">
+        <div class="value" id="high-risk">-</div>
+        <div class="label">High / Critical Risk</div>
+      </div>
+      <div class="stat-card">
+        <div class="value" id="low-risk">-</div>
+        <div class="label">Low Risk</div>
+      </div>
+      <div class="stat-card">
+        <div class="value" id="avg-score">-</div>
+        <div class="label">Avg Risk Score</div>
+      </div>
+    </div>
+    <div class="card" id="status-card">
+      <h2>Service status</h2>
+      <p id="status-loading">Checking...</p>
+      <div id="status-content" class="hidden">
+        <p><span id="st-ollama" class="status-dot"></span> Ollama (AI analysis)</p>
+        <p><span id="st-vt" class="status-dot"></span> VirusTotal</p>
+        <p><span id="st-abuse" class="status-dot"></span> AbuseIPDB</p>
+        <p><span id="st-shodan" class="status-dot"></span> Shodan</p>
+        <p class="text-secondary" style="margin-top:0.5rem;">Configure keys in config.yaml. <a href="/about">Get API keys</a></p>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Quick Actions</h2>
+      <p>
+        <a href="/scan" class="btn">Upload File</a>
+        <a href="/indicator" class="btn btn-secondary">Scan IP or Domain</a>
+        <a href="/mass-scan" class="btn btn-secondary">Mass Scan</a>
+        <a href="/api/export/history" class="btn btn-secondary" download>Export history (CSV)</a>
+      </p>
+    </div>
+    <div class="card">
+      <h2>Recent Scans</h2>
+      <div id="recent-list">Loading...</div>
+    </div>
+  </main>
+  <script>
+    async function loadData() {
+      try {
+        const r = await fetch('/api/metrics');
+        const data = await r.json();
+        document.getElementById('total-scans').textContent = data.total_scans ?? 0;
+        document.getElementById('high-risk').textContent = (data.high_risk || 0) + (data.critical_risk || 0);
+        document.getElementById('low-risk').textContent = data.low_risk ?? 0;
+        document.getElementById('avg-score').textContent = data.avg_risk_score ?? 0;
+        const recent = data.recent || [];
+        const html = recent.length
+          ? '<table><thead><tr><th>ID</th><th>Time</th><th>Type</th><th>Target</th><th>Score</th><th>Level</th></tr></thead><tbody>'
+            + recent.map(s => '<tr data-id="' + s.id + '"><td>' + s.id + '</td><td>' + (s.timestamp || '') + '</td><td>' + (s.type || '') + '</td><td>' + (s.target || '') + '</td><td>' + (s.risk_score ?? '') + '</td><td><span class="badge badge-' + (s.risk_level || 'low') + '">' + (s.risk_level || '') + '</span></td></tr>').join('')
+            + '</tbody></table>'
+          : '<p class="text-secondary">No scans yet.</p>';
+        document.getElementById('recent-list').innerHTML = html;
+        document.getElementById('recent-list').querySelectorAll('tr[data-id]').forEach(row => {
+          row.addEventListener('click', () => { window.location.href = '/results?id=' + row.getAttribute('data-id'); });
+        });
+      } catch (e) {
+        document.getElementById('recent-list').innerHTML = '<p class="alert alert-error">Failed to load metrics.</p>';
+      }
+    }
+    loadData();
+
+    (async function loadStatus() {
+      try {
+        const r = await fetch('/api/status');
+        const s = await r.json();
+        document.getElementById('status-loading').classList.add('hidden');
+        document.getElementById('status-content').classList.remove('hidden');
+        function set(id, ok) {
+          const el = document.getElementById(id);
+          el.textContent = ok ? '\u2713' : '\u2013';
+          el.className = 'status-dot ' + (ok ? 'ok' : 'muted');
+        }
+        set('st-ollama', s.ollama_ok);
+        set('st-vt', s.virustotal_configured);
+        set('st-abuse', s.abuseipdb_configured);
+        set('st-shodan', s.shodan_configured);
+      } catch (e) {
+        document.getElementById('status-loading').textContent = 'Could not load status.';
+      }
+    })();
+  </script>
+</body>
+</html>

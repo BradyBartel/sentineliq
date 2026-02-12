@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SentinelIQ - Scan File</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <a href="/" class="logo">&#128305; SentinelIQ</a>
+    <nav>
+      <a href="/">Dashboard</a>
+      <a href="/scan">Scan File</a>
+      <a href="/indicator">Scan IP/Domain</a>
+      <a href="/mass-scan">Mass Scan</a>
+      <a href="/history">History</a>
+      <a href="/about">About</a>
+    </nav>
+  </header>
+  <main>
+    <h1>Scan File</h1>
+    <div class="card">
+      <div class="upload-zone" id="upload-zone">
+        <input type="file" id="file-input" accept=".exe,.dll,.pdf,.txt,.bin">
+        <p>Drop a file here or click to select</p>
+        <p class="text-secondary">Allowed: .exe, .dll, .pdf, .txt, .bin (max 100 MB)</p>
+      </div>
+      <div id="progress" class="hidden">
+        <div class="spinner"></div>
+        <p>Analyzing...</p>
+      </div>
+      <div id="message"></div>
+    </div>
+  </main>
+  <script>
+    const zone = document.getElementById('upload-zone');
+    const input = document.getElementById('file-input');
+    const progress = document.getElementById('progress');
+    const message = document.getElementById('message');
+
+    zone.addEventListener('click', () => input.click());
+    zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('dragover'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+    zone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      zone.classList.remove('dragover');
+      const files = e.dataTransfer.files;
+      if (files.length) handleFile(files[0]);
+    });
+    input.addEventListener('change', () => {
+      if (input.files.length) handleFile(input.files[0]);
+    });
+
+    async function handleFile(file) {
+      message.innerHTML = '';
+      progress.classList.remove('hidden');
+      const form = new FormData();
+      form.append('file', file);
+      try {
+        const r = await fetch('/api/scan/file', { method: 'POST', body: form });
+        const data = await r.json();
+        if (!r.ok) throw new Error(Array.isArray(data.detail) ? data.detail.map(function(d){ return d.msg || JSON.stringify(d); }).join(' ') : (data.detail || r.statusText));
+        window.location.href = '/results?id=' + data.id;
+      } catch (e) {
+        progress.classList.add('hidden');
+        message.innerHTML = '<p class="alert alert-error">' + (e.message || 'Upload failed') + '</p>';
+      }
+    }
+  </script>
+</body>
+</html>

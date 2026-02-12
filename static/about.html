@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SentinelIQ - About &amp; Help</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <a href="/" class="logo">&#128305; SentinelIQ</a>
+    <nav>
+      <a href="/">Dashboard</a>
+      <a href="/scan">Scan File</a>
+      <a href="/indicator">Scan IP/Domain</a>
+      <a href="/mass-scan">Mass Scan</a>
+      <a href="/history">History</a>
+      <a href="/about">About</a>
+    </nav>
+  </header>
+  <main>
+    <h1>About SentinelIQ</h1>
+    <p>Threat intelligence platform: file and indicator (IP/domain) scanning with optional VirusTotal, AbuseIPDB, Shodan, and local AI (Ollama) analysis.</p>
+
+    <div class="card">
+      <h2>Get API keys (optional)</h2>
+      <p>Add keys in <code>config.yaml</code> for richer results. Restart the app after changing config.</p>
+      <ul>
+        <li><strong>VirusTotal</strong> (file hash lookups): <a href="https://www.virustotal.com" target="_blank" rel="noopener">virustotal.com</a> &rarr; API key in your account</li>
+        <li><strong>AbuseIPDB</strong> (IP reputation): <a href="https://www.abuseipdb.com" target="_blank" rel="noopener">abuseipdb.com</a> &rarr; Create API key</li>
+        <li><strong>Shodan</strong> (IP/port/vuln data): <a href="https://www.shodan.io" target="_blank" rel="noopener">shodan.io</a> &rarr; API key in account</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Ollama (AI analysis)</h2>
+      <p>For AI-generated summaries and recommendations, install and run Ollama locally:</p>
+      <ul>
+        <li>Download: <a href="https://ollama.com" target="_blank" rel="noopener">ollama.com</a></li>
+        <li>After install, run: <code>ollama pull phi3</code> (or set another model in config.yaml)</li>
+        <li>Default URL: <code>http://localhost:11434</code></li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>Features</h2>
+      <ul>
+        <li><strong>File scan:</strong> Hash, entropy, VirusTotal, ML classification, extract IPs/domains from PDFs and text</li>
+        <li><strong>Indicator scan:</strong> IP or domain &rarr; AbuseIPDB, Shodan, risk score</li>
+        <li><strong>Mass scan:</strong> Scan your public IP, local IPs, and a list of IPs/domains in one go</li>
+        <li><strong>History &amp; export:</strong> View all scans, download JSON per scan or CSV of full history</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>API docs</h2>
+      <p>Interactive OpenAPI docs: <a href="/docs">/docs</a></p>
+    </div>
+  </main>
+</body>
+</html>
